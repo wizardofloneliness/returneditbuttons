@@ -1,0 +1,170 @@
+// ==UserScript==
+// @name         Amazon Vine Completed Reviews – TRUE Uniform Buttons
+// @namespace    https://tampermonkey.net/
+// @version      1.4
+// @description  Forces See / Edit / Delete buttons to identical size on completed Vine reviews
+// @match        https://www.amazon.com/vine/vine-reviews*review-type=completed*
+// @grant        none
+// @run-at       document-end
+// ==/UserScript==
+
+(() => {
+  "use strict";
+
+  const style = document.createElement("style");
+  style.textContent = `
+    /* === HARD NORMALIZE ACTION BUTTONS === */
+    .vvp-reviews-table--actions-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: stretch;
+    }
+
+    /* Force ALL buttons to same footprint */
+    .vvp-reviews-table--actions-col .a-button,
+    .vvp-reviews-table--actions-col .tm-edit-review-btn,
+    .vvp-reviews-table--actions-col .tm-delete-review-btn {
+      width: 160px !important;
+      min-width: 160px !important;
+      max-width: 160px !important;
+    }
+
+    /* Normalize Amazon buttons */
+    .vvp-reviews-table--actions-col .a-button-inner {
+      width: 100% !important;
+      height: 36px !important;
+      border-radius: 8px !important;
+    }
+
+    .vvp-reviews-table--actions-col .a-button-text {
+      display: flex !important;
+      align-items: center;
+      justify-content: center;
+      height: 36px !important;
+      padding: 0 !important;
+      font-size: 13px !important;
+      font-weight: 600;
+    }
+
+    /* Our buttons */
+    .tm-edit-review-btn,
+    .tm-delete-review-btn {
+      display: flex !important;
+      align-items: center;
+      justify-content: center;
+      height: 36px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none !important;
+      box-sizing: border-box;
+    }
+
+    .tm-edit-review-btn {
+      background: #067d62;
+      border: 1px solid #045e4a;
+      color: #fff !important;
+    }
+
+    .tm-delete-review-btn {
+      background: #b12704;
+      border: 1px solid #8f1d00;
+      color: #fff !important;
+    }
+
+    .tm-edit-review-btn:hover {
+      background: #045e4a;
+    }
+
+    .tm-delete-review-btn:hover {
+      background: #8f1d00;
+    }
+  `;
+  document.head.appendChild(style);
+
+  function extractASIN(row) {
+    const link = row.querySelector('a[href*="/dp/"]');
+    if (!link) return null;
+    const m = link.href.match(/\/dp\/([A-Z0-9]{10})/);
+    return m ? m[1] : null;
+  }
+
+  function processRows() {
+    document.querySelectorAll(
+      '.vvp-reviews-table--row:not([data-tm-actions-added])'
+    ).forEach(row => {
+      row.setAttribute("data-tm-actions-added", "1");
+
+      const actions = row.querySelector('.vvp-reviews-table--actions-col');
+      if (!actions) return;
+
+      const asin = extractASIN(row);
+      if (!asin) return;
+
+      const hasEdit = actions.querySelector('a[href*="review/create-review"]');
+      const hasSee  = actions.querySelector('a[href*="/gp/customer-reviews/"]');
+
+      if (!hasEdit && hasSee) {
+        const edit = document.createElement("a");
+        edit.className = "tm-edit-review-btn";
+        edit.textContent = "Edit review";
+        edit.target = "_blank";
+        edit.rel = "noopener";
+        edit.href =
+          `https://www.amazon.com/review/create-review?encoding=UTF&asin=${asin}`;
+        actions.appendChild(edit);
+      }
+
+      if (!actions.querySelector('.tm-delete-review-btn')) {
+        const del = document.createElement("a");
+        del.className = "tm-delete-review-btn";
+        del.textContent = "Delete review";
+        del.target = "_blank";
+        del.rel = "noopener";
+        del.href =
+          `https://www.amazon.com/reviews/delete-review/delete?ie=UTF8&asin=${asin}`;
+        actions.appendChild(del);
+      }
+    });
+  }
+
+  processRows();
+  new MutationObserver(processRows).observe(document.body, {
+    childList: true,
+    subtree: true
+  });
+})();
+
+
+(() => {
+  "use strict";
+
+  const style = document.createElement("style");
+  style.textContent = `
+    /* Match native Amazon pill buttons */
+    .tm-edit-review-btn,
+    .tm-delete-review-btn {
+      height: 40px !important;
+      border-radius: 999px !important;   /* pill */
+      padding: 0 22px !important;
+      font-size: 14px !important;
+      font-weight: 600;
+      line-height: 40px !important;
+    }
+
+    /* Ensure text is vertically centered */
+    .tm-edit-review-btn,
+    .tm-delete-review-btn {
+      display: flex !important;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Match native button visual density */
+    .vvp-reviews-table--actions-col .a-button-inner {
+      border-radius: 999px !important;
+    }
+  `;
+  document.head.appendChild(style);
+})();
